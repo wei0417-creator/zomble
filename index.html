@@ -1,0 +1,1898 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>幽夜道影：古堡伏魔錄</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@700;900&family=Noto+Serif+TC:wght@600;900&display=swap');
+
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: none;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: #07040f;
+            color: #e2d9f3;
+            font-family: 'Noto Serif TC', serif;
+            overflow: hidden;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            width: 100vw;
+        }
+
+        .gothic-title {
+            font-family: 'Noto Serif TC', 'Cinzel', serif;
+            text-shadow: 0 0 14px rgba(251, 191, 36, 0.8), 0 4px 12px rgba(0, 0, 0, 0.95);
+        }
+
+        #game-container {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            max-width: 1280px;
+            max-height: 760px;
+            box-shadow: 0 0 45px rgba(88, 28, 135, 0.6), inset 0 0 25px rgba(0, 0, 0, 0.95);
+            border: 2px solid #4c1d95;
+            border-radius: 12px;
+            overflow: hidden;
+            background: #0c0718;
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            outline: none;
+        }
+
+        /* 哥德風主按鈕 */
+        .gothic-btn {
+            background: linear-gradient(180deg, #581c87 0%, #2e1065 100%);
+            border: 2px solid #f59e0b;
+            color: #fef3c7;
+            box-shadow: 0 4px 18px rgba(245, 158, 11, 0.4), inset 0 1px 1px rgba(255, 255, 255, 0.35);
+            transition: all 0.15s ease;
+            cursor: pointer;
+        }
+
+        .gothic-btn:hover {
+            background: linear-gradient(180deg, #6b21a8 0%, #3b0764 100%);
+            border-color: #fde047;
+            transform: translateY(-2px);
+            box-shadow: 0 6px 24px rgba(253, 224, 71, 0.65);
+        }
+
+        .gothic-btn:active {
+            transform: translateY(1px);
+        }
+
+        /* 虛擬控制按鈕 (支援滑鼠 pointer 與觸控) */
+        .ctrl-btn {
+            background: rgba(20, 12, 38, 0.78);
+            border: 2px solid rgba(217, 119, 6, 0.7);
+            backdrop-filter: blur(4px);
+            color: #fde68a;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 50%;
+            box-shadow: 0 4px 14px rgba(0, 0, 0, 0.8);
+            transition: transform 0.06s, background 0.06s, border-color 0.06s;
+            cursor: pointer;
+        }
+
+        .ctrl-btn:hover {
+            border-color: #fbbf24;
+            background: rgba(46, 26, 82, 0.9);
+        }
+
+        .ctrl-btn.pressed, .ctrl-btn:active {
+            background: rgba(217, 119, 6, 0.75);
+            border-color: #fef08a;
+            color: #ffffff;
+            transform: scale(0.91);
+        }
+
+        /* 羊皮紙與黑曜石面板 */
+        .parchment-panel {
+            background: radial-gradient(circle at center, rgba(28, 18, 48, 0.96) 0%, rgba(11, 7, 22, 0.98) 100%);
+            border: 2px solid #b45309;
+            box-shadow: 0 0 40px rgba(0, 0, 0, 0.95), inset 0 0 28px rgba(180, 83, 9, 0.25);
+        }
+
+        /* 即時按鍵狀態指示燈 */
+        .key-pill {
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-size: 11px;
+            font-weight: 700;
+            background: rgba(15, 23, 42, 0.85);
+            border: 1px solid rgba(100, 116, 139, 0.45);
+            color: #64748b;
+            transition: all 0.06s ease;
+        }
+        .key-pill.active {
+            background: rgba(217, 119, 6, 0.85);
+            border-color: #fef08a;
+            color: #ffffff;
+            box-shadow: 0 0 8px rgba(251, 191, 36, 0.8);
+        }
+
+        @keyframes pulseGlow {
+            0%, 100% { box-shadow: 0 0 14px rgba(251, 191, 36, 0.45); }
+            50% { box-shadow: 0 0 28px rgba(251, 191, 36, 0.95); }
+        }
+        .glow-animate {
+            animation: pulseGlow 2.4s infinite;
+        }
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    <!-- 遊戲主畫布 -->
+    <canvas id="gameCanvas" tabindex="0"></canvas>
+
+    <!-- 頂部狀態列 (HUD) -->
+    <div id="hud" class="hidden absolute top-0 left-0 w-full p-3 sm:p-4 flex flex-wrap justify-between items-start pointer-events-none z-10 gap-2">
+        <!-- 左上：道士生命、靈力與波次 -->
+        <div class="flex flex-col gap-1.5 bg-slate-950/85 border border-amber-700/70 p-2.5 sm:p-3 rounded-xl backdrop-blur-sm shadow-lg min-w-[190px] sm:min-w-[240px]">
+            <div class="flex items-center justify-between text-xs sm:text-sm font-bold text-amber-300">
+                <span>☯ 茅山獵魔道長</span>
+                <span id="wave-display" class="px-2 py-0.5 bg-purple-950 border border-purple-500/60 rounded text-purple-200">第 1 波</span>
+            </div>
+            <!-- 陽氣 (生命條) -->
+            <div class="w-full">
+                <div class="flex justify-between text-[11px] text-rose-300 mb-0.5">
+                    <span>陽氣 (生命)</span>
+                    <span id="hp-text">100 / 100</span>
+                </div>
+                <div class="w-full h-2.5 bg-slate-900 rounded-full overflow-hidden border border-rose-900/80">
+                    <div id="hp-bar" class="h-full bg-gradient-to-r from-red-700 via-rose-500 to-amber-400 transition-all duration-150" style="width: 100%;"></div>
+                </div>
+            </div>
+            <!-- 靈力 (法力條) -->
+            <div class="w-full">
+                <div class="flex justify-between text-[11px] text-amber-200 mb-0.5">
+                    <span>靈力 (符咒/葫蘆)</span>
+                    <span id="mp-text">100 / 100</span>
+                </div>
+                <div class="w-full h-2 bg-slate-900 rounded-full overflow-hidden border border-amber-900/80">
+                    <div id="mp-bar" class="h-full bg-gradient-to-r from-amber-600 via-yellow-400 to-amber-200 transition-all duration-100" style="width: 100%;"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 中上：Boss 血條 -->
+        <div id="boss-hud" class="hidden flex-col items-center bg-slate-950/90 border-2 border-purple-500/90 px-4 py-2 rounded-xl shadow-2xl w-full max-w-md mx-auto order-3 sm:order-2">
+            <div class="flex justify-between w-full text-xs sm:text-sm font-bold text-purple-300 mb-1">
+                <span>🧛‍♂️ 哥德伯爵・千年殭屍王</span>
+                <span id="boss-hp-text">300 / 300</span>
+            </div>
+            <div class="w-full h-3 bg-slate-900 rounded-full overflow-hidden border border-purple-500">
+                <div id="boss-hp-bar" class="h-full bg-gradient-to-r from-purple-800 via-fuchsia-600 to-rose-500 transition-all duration-150" style="width: 100%;"></div>
+            </div>
+        </div>
+
+        <!-- 右上：功德分數、即時按鍵指示燈與靜音按鈕 -->
+        <div class="flex flex-col items-end gap-1.5 pointer-events-auto order-2 sm:order-3">
+            <div class="flex items-center gap-2">
+                <div class="bg-slate-950/85 border border-amber-700/70 px-3 py-2 rounded-xl backdrop-blur-sm text-right shadow-lg">
+                    <div class="text-xs text-amber-400/95">
+                        功德: <span id="score-display" class="text-base sm:text-lg font-black text-amber-300">0</span>
+                        <span id="combo-badge" class="hidden ml-1.5 px-1.5 py-0.5 bg-amber-500/25 border border-amber-400 rounded text-[11px] font-bold text-amber-300">2 連斬!</span>
+                    </div>
+                    <div class="text-[11px] text-purple-300">已封印: <span id="kills-display" class="font-bold text-white">0</span> 隻 | 最高: <span id="highscore-display" class="text-amber-200">0</span></div>
+                </div>
+                <button id="mute-btn" class="p-2.5 bg-slate-900/90 border border-amber-600/70 rounded-xl text-amber-300 hover:bg-slate-800 transition cursor-pointer" title="切換音效">
+                    🔊
+                </button>
+            </div>
+            <!-- 即時按鍵感應狀態徽章 -->
+            <div class="flex items-center gap-1 bg-slate-950/80 border border-slate-800 px-2 py-1 rounded-lg pointer-events-none" title="即時按鍵感應狀態">
+                <span class="text-[10px] text-slate-400 mr-0.5">輸入:</span>
+                <span id="ind-left" class="key-pill">◀</span>
+                <span id="ind-right" class="key-pill">▶</span>
+                <span id="ind-jump" class="key-pill">跳</span>
+                <span id="ind-talisman" class="key-pill">符</span>
+                <span id="ind-sword" class="key-pill">劍</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- 開始畫面 (Title Screen) -->
+    <div id="start-screen" class="absolute inset-0 flex flex-col items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm z-20">
+        <div class="parchment-panel max-w-2xl w-full p-6 sm:p-8 rounded-2xl text-center relative overflow-hidden">
+            <div class="text-amber-500/60 text-xs tracking-[0.3em] uppercase mb-1">GOTHIC EXORCIST CHRONICLES</div>
+            <h1 class="gothic-title text-3xl sm:text-5xl font-black text-amber-400 mb-2 tracking-wider">幽夜道影：古堡伏魔錄</h1>
+            <p class="text-purple-200/90 text-sm sm:text-base mb-5">月圓之夜，東方千年殭屍群闖入西洋哥德古堡。身為穿著暗紅獵魔披風的茅山道士，以靈符定身、桃木劍斬邪，並用紫金葫蘆封印惡靈！</p>
+
+            <!-- 操作說明 -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-left bg-slate-950/80 p-4 rounded-xl border border-amber-800/60 mb-5 text-xs sm:text-sm">
+                <div class="flex items-center gap-2.5">
+                    <span class="px-2 py-1 bg-amber-950 border border-amber-600 rounded text-amber-300 font-bold">A / D 或 ◀ / ▶</span>
+                    <span class="text-slate-200">左右移動閃避</span>
+                </div>
+                <div class="flex items-center gap-2.5">
+                    <span class="px-2 py-1 bg-amber-950 border border-amber-600 rounded text-amber-300 font-bold">W / 空白鍵 / ▲</span>
+                    <span class="text-slate-200">跳躍 (支援空中二段跳)</span>
+                </div>
+                <div class="flex items-center gap-2.5">
+                    <span class="px-2 py-1 bg-amber-950 border border-amber-600 rounded text-amber-300 font-bold">J / Z / 滑鼠左鍵</span>
+                    <span class="text-slate-200">發射鎮魂靈符 (定身 3.5 秒)</span>
+                </div>
+                <div class="flex items-center gap-2.5">
+                    <span class="px-2 py-1 bg-amber-950 border border-amber-600 rounded text-amber-300 font-bold">K / X / 滑鼠右鍵</span>
+                    <span class="text-slate-200">桃木劍斬擊 & 紫金葫蘆收妖</span>
+                </div>
+            </div>
+
+            <div class="text-xs text-amber-300/90 mb-6">
+                💡 獵魔訣竅：先發射「靈符」定住殭屍，再靠近施展「桃木劍/葫蘆」可直接將定身或殘血殭屍吸入葫蘆封印，獲得雙倍功德與靈力回復！
+            </div>
+
+            <button id="start-btn" class="gothic-btn glow-animate px-9 py-3.5 rounded-xl text-lg sm:text-xl font-black tracking-widest">
+                ☯ 開始獵魔・踏入古堡
+            </button>
+        </div>
+    </div>
+
+    <!-- 遊戲結束畫面 (Game Over Screen) -->
+    <div id="gameover-screen" class="hidden absolute inset-0 flex flex-col items-center justify-center p-4 bg-slate-950/85 backdrop-blur-md z-20">
+        <div class="parchment-panel max-w-md w-full p-6 sm:p-8 rounded-2xl text-center">
+            <div class="text-4xl mb-2">🕯️</div>
+            <h2 class="gothic-title text-3xl sm:text-4xl font-black text-rose-500 mb-2">陽氣耗盡・道法中斷</h2>
+            <p id="gameover-reason" class="text-purple-200 text-sm mb-6">古堡的黑暗吞噬了最後一盞長明燈...</p>
+
+            <div class="bg-slate-950/85 border border-amber-800/65 rounded-xl p-4 mb-6 space-y-2">
+                <div class="flex justify-between text-sm">
+                    <span class="text-slate-400">最終功德分數：</span>
+                    <span id="final-score" class="font-black text-amber-400 text-lg">0</span>
+                </div>
+                <div class="flex justify-between text-sm">
+                    <span class="text-slate-400">封印殭屍數量：</span>
+                    <span id="final-kills" class="font-bold text-purple-300">0 隻</span>
+                </div>
+                <div class="flex justify-between text-sm">
+                    <span class="text-slate-400">抵達波次：</span>
+                    <span id="final-wave" class="font-bold text-emerald-400">第 1 波</span>
+                </div>
+                <div class="border-t border-slate-800 pt-2 flex justify-between text-sm">
+                    <span class="text-amber-500">歷史最高功德：</span>
+                    <span id="final-highscore" class="font-black text-amber-300">0</span>
+                </div>
+            </div>
+
+            <button id="restart-btn" class="gothic-btn px-8 py-3 rounded-xl text-lg font-bold tracking-wider w-full">
+                ☯ 重整道袍・再戰古堡
+            </button>
+        </div>
+    </div>
+
+    <!-- 底部虛擬與快捷控制列 -->
+    <div id="onscreen-controls" class="hidden absolute bottom-3 left-0 w-full px-4 sm:px-6 flex justify-between items-end z-15 pointer-events-none">
+        <!-- 左側移動按鈕 -->
+        <div class="flex gap-3 pointer-events-auto">
+            <button id="btn-left" class="ctrl-btn w-13 h-13 sm:w-14 sm:h-14 text-xl sm:text-2xl font-bold" title="向左移動 (A / ◀)">◀</button>
+            <button id="btn-right" class="ctrl-btn w-13 h-13 sm:w-14 sm:h-14 text-xl sm:text-2xl font-bold" title="向右移動 (D / ▶)">▶</button>
+        </div>
+
+        <!-- 中央鍵盤提示條 -->
+        <div class="hidden lg:flex items-center gap-3 px-4 py-1.5 rounded-full bg-slate-950/75 border border-amber-800/50 text-xs text-amber-200/85 backdrop-blur-xs">
+            <span>[A/D 或 ◀/▶] 移動</span>
+            <span>•</span>
+            <span>[W/空白鍵/▲] 二段跳</span>
+            <span>•</span>
+            <span>[J/Z/左鍵] 鎮魂靈符</span>
+            <span>•</span>
+            <span>[K/X/右鍵] 桃木劍與葫蘆收妖</span>
+        </div>
+
+        <!-- 右側動作按鈕 -->
+        <div class="flex gap-2.5 items-end pointer-events-auto">
+            <button id="btn-talisman" class="ctrl-btn w-13 h-13 sm:w-14 sm:h-14 flex-col text-[11px] sm:text-xs font-bold border-amber-400" title="發射鎮魂靈符 (J / Z)">
+                <span class="text-base leading-none">📜</span>
+                <span>靈符</span>
+            </button>
+            <button id="btn-sword" class="ctrl-btn w-13 h-13 sm:w-14 sm:h-14 flex-col text-[11px] sm:text-xs font-bold border-purple-400" title="桃木劍斬擊與葫蘆收妖 (K / X)">
+                <span class="text-base leading-none">🗡️</span>
+                <span>斬/收</span>
+            </button>
+            <button id="btn-jump" class="ctrl-btn w-15 h-15 sm:w-16 sm:h-16 flex-col text-[11px] sm:text-xs font-bold border-emerald-400 mb-1" title="跳躍 (W / Space / ▲)">
+                <span class="text-lg leading-none">⏫</span>
+                <span>跳躍</span>
+            </button>
+        </div>
+    </div>
+</div>
+
+<script>
+/**
+ * 幽夜道影：古堡伏魔錄
+ * 西洋哥德暗黑風格 2D 平台跳躍動作遊戲
+ */
+
+// ==========================================
+// 1. Web Audio API 哥德管風琴與復古音效合成器
+// ==========================================
+class GothicAudio {
+    constructor() {
+        this.ctx = null;
+        this.muted = false;
+        this.bgmInterval = null;
+        this.bgmStep = 0;
+    }
+
+    init() {
+        try {
+            if (!this.ctx) {
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                if (AudioCtx) this.ctx = new AudioCtx();
+            }
+            if (this.ctx && this.ctx.state === 'suspended') {
+                this.ctx.resume();
+            }
+        } catch (e) {}
+    }
+
+    toggleMute() {
+        this.muted = !this.muted;
+        return this.muted;
+    }
+
+    playTone(freq, type, duration, vol = 0.14, slideFreq = null) {
+        if (this.muted || !this.ctx) return;
+        try {
+            const now = this.ctx.currentTime;
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = type;
+            osc.frequency.setValueAtTime(freq, now);
+            if (slideFreq) {
+                osc.frequency.exponentialRampToValueAtTime(slideFreq, now + duration);
+            }
+            gain.gain.setValueAtTime(vol, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(now);
+            osc.stop(now + duration);
+        } catch (e) {}
+    }
+
+    playJump(isDouble = false) {
+        this.playTone(isDouble ? 350 : 230, 'square', 0.15, 0.1, isDouble ? 640 : 450);
+    }
+
+    playTalisman() {
+        this.playTone(900, 'triangle', 0.12, 0.12, 340);
+        setTimeout(() => this.playTone(1240, 'sine', 0.08, 0.08, 620), 25);
+    }
+
+    playSword() {
+        this.playTone(270, 'sawtooth', 0.14, 0.14, 95);
+    }
+
+    playHit() {
+        this.playTone(540, 'square', 0.09, 0.12, 190);
+    }
+
+    playSeal() {
+        this.playTone(330, 'triangle', 0.35, 0.16, 880);
+        setTimeout(() => this.playTone(440, 'sine', 0.3, 0.14, 1100), 60);
+        setTimeout(() => this.playTone(659.25, 'triangle', 0.4, 0.14), 120);
+    }
+
+    playPickup(isHeal = false) {
+        if (isHeal) {
+            this.playTone(440, 'sine', 0.15, 0.15);
+            setTimeout(() => this.playTone(554.37, 'sine', 0.15, 0.15), 80);
+            setTimeout(() => this.playTone(659.25, 'sine', 0.25, 0.15), 160);
+        } else {
+            this.playTone(987.77, 'sine', 0.08, 0.12);
+            setTimeout(() => this.playTone(1318.51, 'sine', 0.18, 0.12), 70);
+        }
+    }
+
+    playHurt() {
+        this.playTone(165, 'sawtooth', 0.28, 0.2, 55);
+    }
+
+    playBossSpawn() {
+        const notes = [110, 130.81, 146.83, 103.83];
+        notes.forEach((n, idx) => {
+            setTimeout(() => {
+                this.playTone(n, 'sawtooth', 0.45, 0.16);
+                this.playTone(n * 0.5, 'triangle', 0.5, 0.18);
+            }, idx * 220);
+        });
+    }
+
+    playGameOver() {
+        const notes = [293.66, 277.18, 261.63, 246.94, 220];
+        notes.forEach((n, i) => {
+            setTimeout(() => this.playTone(n, 'sawtooth', 0.35, 0.15), i * 200);
+        });
+    }
+
+    startBGM() {
+        this.stopBGM();
+        const bassLine = [
+            110.00, 164.81, 174.61, 164.81,
+            146.83, 130.81, 123.47, 82.41,
+            110.00, 164.81, 196.00, 174.61,
+            164.81, 146.83, 123.47, 130.81
+        ];
+        this.bgmStep = 0;
+        this.bgmInterval = setInterval(() => {
+            if (this.muted || !this.ctx) return;
+            const freq = bassLine[this.bgmStep % bassLine.length];
+            this.playTone(freq, 'triangle', 0.25, 0.05);
+            if (this.bgmStep % 4 === 0) {
+                this.playTone(freq * 2, 'sine', 0.2, 0.025);
+            }
+            this.bgmStep++;
+        }, 280);
+    }
+
+    stopBGM() {
+        if (this.bgmInterval) {
+            clearInterval(this.bgmInterval);
+            this.bgmInterval = null;
+        }
+    }
+}
+
+const audio = new GothicAudio();
+
+// ==========================================
+// 2. 實體鍵盤映射與虛擬按鍵狀態 (零卡鍵設計)
+// ==========================================
+const keys = Object.create(null);
+const virtualInput = {
+    left: false,
+    right: false,
+    jump: false,
+    talisman: false,
+    sword: false
+};
+
+// 追蹤單次觸發邊緣 (防止按住不放時連跳)
+let jumpPressedLastFrame = false;
+
+function clearKeys() {
+    for (const k in keys) {
+        keys[k] = false;
+    }
+    virtualInput.left = false;
+    virtualInput.right = false;
+    virtualInput.jump = false;
+    virtualInput.talisman = false;
+    virtualInput.sword = false;
+    jumpPressedLastFrame = false;
+    updateInputIndicators();
+}
+
+const GAME_KEY_CODES = new Set([
+    'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown',
+    'KeyA', 'KeyD', 'KeyW', 'KeyS',
+    'Space', 'KeyJ', 'KeyZ', 'KeyK', 'KeyX'
+]);
+
+// 使用 capture: true 在捕獲階段第一時間攔截實體按鍵
+window.addEventListener('keydown', (e) => {
+    const code = e.code;
+
+    if (GAME_KEY_CODES.has(code)) {
+        e.preventDefault();
+    }
+
+    // 在開始或結束畫面按 Space 或 Enter 直接進入遊戲
+    if (gameState !== 'PLAYING' && (code === 'Space' || code === 'Enter')) {
+        e.preventDefault();
+        startGame();
+        return;
+    }
+
+    keys[code] = true;
+
+    // 攻擊按鍵在按下瞬間觸發 (支援連按)
+    if (gameState === 'PLAYING' && !e.repeat) {
+        if (code === 'KeyJ' || code === 'KeyZ') {
+            player.shootTalisman();
+        }
+        if (code === 'KeyK' || code === 'KeyX') {
+            player.useSwordAndGourd();
+        }
+    }
+}, { capture: true, passive: false });
+
+window.addEventListener('keyup', (e) => {
+    const code = e.code;
+    if (GAME_KEY_CODES.has(code)) {
+        e.preventDefault();
+    }
+    keys[code] = false;
+}, { capture: true, passive: false });
+
+// 視窗失去焦點時清空所有按鍵狀態，避免角色持續往單方向跑
+window.addEventListener('blur', clearKeys);
+document.addEventListener('visibilitychange', () => {
+    if (document.hidden) clearKeys();
+});
+
+function isMoveLeft() {
+    return !!(keys['ArrowLeft'] || keys['KeyA'] || virtualInput.left);
+}
+
+function isMoveRight() {
+    return !!(keys['ArrowRight'] || keys['KeyD'] || virtualInput.right);
+}
+
+function isJumpHeld() {
+    return !!(keys['Space'] || keys['ArrowUp'] || keys['KeyW'] || virtualInput.jump);
+}
+
+function isTalismanHeld() {
+    return !!(keys['KeyJ'] || keys['KeyZ'] || virtualInput.talisman);
+}
+
+function isSwordHeld() {
+    return !!(keys['KeyK'] || keys['KeyX'] || virtualInput.sword);
+}
+
+function updateInputIndicators() {
+    const togglePill = (id, active) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        if (active) el.classList.add('active');
+        else el.classList.remove('active');
+    };
+    togglePill('ind-left', isMoveLeft());
+    togglePill('ind-right', isMoveRight());
+    togglePill('ind-jump', isJumpHeld());
+    togglePill('ind-talisman', isTalismanHeld() || player.talismanCooldown > 6);
+    togglePill('ind-sword', isSwordHeld() || player.swordTimer > 0);
+}
+
+// ==========================================
+// 3. 遊戲全域參數與畫布設定
+// ==========================================
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+
+const GAME_WIDTH = 1100;
+const GAME_HEIGHT = 640;
+canvas.width = GAME_WIDTH;
+canvas.height = GAME_HEIGHT;
+
+// 物理常數 (以每秒像素為基準，搭配 dt 幀率無關計算)
+const GRAVITY_ACCEL = 1950;      // 重力加速度 (px/s^2)
+const PLAYER_MOVE_SPEED = 340;   // 水平移動速度 (px/s)
+const PLAYER_JUMP_VEL = -660;    // 跳躍初速度 (px/s)
+
+let gameState = 'START'; // 'START', 'PLAYING', 'GAMEOVER'
+let score = 0;
+let kills = 0;
+let combo = 0;
+let comboTimer = 0;
+let wave = 1;
+let highScore = parseInt(localStorage.getItem('gothic_taoist_highscore') || '0', 10);
+let screenShake = 0;
+let totalTime = 0;
+
+let platforms = [];
+let spikes = [];
+let talismans = [];
+let zombies = [];
+let items = [];
+let particles = [];
+let floatingTexts = [];
+let tombstones = [];
+let wallTorches = [];
+
+function focusCanvas() {
+    try {
+        window.focus();
+        canvas.focus({ preventScroll: true });
+    } catch (e) {}
+}
+
+// ==========================================
+// 4. 遊戲實體類別：道士、殭屍、平台、靈符、道具
+// ==========================================
+
+class FloatingText {
+    constructor(x, y, text, color = '#fbbf24', size = 18) {
+        this.x = x;
+        this.y = y;
+        this.text = text;
+        this.color = color;
+        this.size = size;
+        this.vy = -75;
+        this.life = 0.75;
+        this.maxLife = 0.75;
+    }
+    update(dt) {
+        this.y += this.vy * dt;
+        this.life -= dt;
+    }
+    draw(ctx) {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, this.life / this.maxLife);
+        ctx.font = `900 ${this.size}px "Noto Serif TC", serif`;
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#000';
+        ctx.fillText(this.text, this.x + 1.5, this.y + 1.5);
+        ctx.fillStyle = this.color;
+        ctx.fillText(this.text, this.x, this.y);
+        ctx.restore();
+    }
+}
+
+class Particle {
+    constructor(x, y, vx, vy, color, size, life, glow = false) {
+        this.x = x;
+        this.y = y;
+        this.vx = vx;
+        this.vy = vy;
+        this.color = color;
+        this.size = size;
+        this.life = life;
+        this.maxLife = life;
+        this.glow = glow;
+    }
+    update(dt) {
+        this.x += this.vx * dt;
+        this.y += this.vy * dt;
+        this.vx *= Math.pow(0.08, dt);
+        this.vy *= Math.pow(0.08, dt);
+        this.life -= dt;
+    }
+    draw(ctx) {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, this.life / this.maxLife);
+        if (this.glow) {
+            ctx.shadowBlur = 10;
+            ctx.shadowColor = this.color;
+        }
+        ctx.fillStyle = this.color;
+        ctx.beginPath();
+        ctx.arc(this.x, this.y, Math.max(0.5, this.size * (this.life / this.maxLife)), 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+    }
+}
+
+function spawnParticles(x, y, count, color, speed = 220, size = 4, glow = true) {
+    for (let i = 0; i < count; i++) {
+        const angle = Math.random() * Math.PI * 2;
+        const spd = (0.3 + Math.random() * 0.7) * speed;
+        particles.push(new Particle(
+            x, y,
+            Math.cos(angle) * spd,
+            Math.sin(angle) * spd,
+            color,
+            size * (0.6 + Math.random() * 0.8),
+            0.35 + Math.random() * 0.35,
+            glow
+        ));
+    }
+}
+
+class Platform {
+    constructor(x, y, w, h, isMoving = false, moveRange = 0, moveFreq = 0) {
+        this.x = x;
+        this.y = y;
+        this.w = w;
+        this.h = h;
+        this.baseX = x;
+        this.isMoving = isMoving;
+        this.moveRange = moveRange;
+        this.moveFreq = moveFreq;
+        this.dx = 0;
+    }
+
+    update(dt) {
+        if (this.isMoving) {
+            const prevX = this.x;
+            this.x = this.baseX + Math.sin(totalTime * this.moveFreq) * this.moveRange;
+            this.dx = this.x - prevX;
+        }
+    }
+
+    draw(ctx) {
+        ctx.save();
+        const grad = ctx.createLinearGradient(this.x, this.y, this.x, this.y + this.h);
+        grad.addColorStop(0, '#362752');
+        grad.addColorStop(0.3, '#211836');
+        grad.addColorStop(1, '#0f0b1a');
+        ctx.fillStyle = grad;
+        ctx.fillRect(this.x, this.y, this.w, this.h);
+
+        // 頂部石緣高光
+        ctx.fillStyle = '#684e94';
+        ctx.fillRect(this.x, this.y, this.w, 4);
+
+        // 石磚紋理
+        ctx.strokeStyle = '#120d1d';
+        ctx.lineWidth = 1.5;
+        const brickW = 36;
+        for (let bx = this.x; bx < this.x + this.w; bx += brickW) {
+            ctx.strokeRect(bx, this.y, Math.min(brickW, this.x + this.w - bx), this.h);
+        }
+
+        // 浮空魔法光暈
+        if (this.isMoving) {
+            ctx.shadowBlur = 12;
+            ctx.shadowColor = '#a855f7';
+            ctx.fillStyle = '#c084fc';
+            ctx.fillRect(this.x + 8, this.y + this.h - 3, this.w - 16, 3);
+        }
+
+        // 西洋鍛鐵欄杆裝飾
+        if (this.w >= 140 && this.y < GAME_HEIGHT - 60) {
+            ctx.shadowBlur = 0;
+            ctx.strokeStyle = 'rgba(124, 102, 163, 0.45)';
+            ctx.lineWidth = 2;
+            const railH = 16;
+            ctx.beginPath();
+            ctx.moveTo(this.x + 10, this.y - railH);
+            ctx.lineTo(this.x + this.w - 10, this.y - railH);
+            for (let rx = this.x + 14; rx <= this.x + this.w - 14; rx += 18) {
+                ctx.moveTo(rx, this.y);
+                ctx.lineTo(rx, this.y - railH - 4);
+            }
+            ctx.stroke();
+        }
+        ctx.restore();
+    }
+}
+
+class SpikeTrap {
+    constructor(x, y, count) {
+        this.x = x;
+        this.y = y;
+        this.count = count;
+        this.w = count * 18;
+        this.h = 18;
+    }
+
+    draw(ctx) {
+        ctx.save();
+        for (let i = 0; i < this.count; i++) {
+            const sx = this.x + i * 18;
+            const grad = ctx.createLinearGradient(sx, this.y - this.h, sx + 18, this.y);
+            grad.addColorStop(0, '#e2e8f0');
+            grad.addColorStop(0.5, '#64748b');
+            grad.addColorStop(1, '#1e293b');
+            ctx.fillStyle = grad;
+            ctx.beginPath();
+            ctx.moveTo(sx, this.y);
+            ctx.lineTo(sx + 9, this.y - this.h);
+            ctx.lineTo(sx + 18, this.y);
+            ctx.closePath();
+            ctx.fill();
+
+            ctx.fillStyle = '#e11d48';
+            ctx.beginPath();
+            ctx.moveTo(sx + 7, this.y - this.h + 4);
+            ctx.lineTo(sx + 9, this.y - this.h);
+            ctx.lineTo(sx + 11, this.y - this.h + 4);
+            ctx.closePath();
+            ctx.fill();
+        }
+        ctx.restore();
+    }
+}
+
+class Talisman {
+    constructor(x, y, dir) {
+        this.x = x;
+        this.y = y;
+        this.dir = dir;
+        this.vx = dir * 740;
+        this.w = 26;
+        this.h = 10;
+        this.life = 1.25;
+        this.active = true;
+        this.trailTimer = 0;
+    }
+
+    update(dt) {
+        this.x += this.vx * dt;
+        this.life -= dt;
+        if (this.life <= 0 || this.x < -30 || this.x > GAME_WIDTH + 30) {
+            this.active = false;
+        }
+        this.trailTimer += dt;
+        if (this.trailTimer >= 0.025) {
+            this.trailTimer = 0;
+            particles.push(new Particle(
+                this.x - this.dir * 8,
+                this.y + (Math.random() - 0.5) * 6,
+                -this.dir * 80,
+                (Math.random() - 0.5) * 60,
+                '#fbbf24', 3, 0.22, true
+            ));
+        }
+    }
+
+    draw(ctx) {
+        ctx.save();
+        ctx.translate(this.x, this.y);
+        ctx.shadowBlur = 14;
+        ctx.shadowColor = '#f59e0b';
+
+        ctx.fillStyle = '#fef08a';
+        ctx.fillRect(-13, -5, 26, 10);
+        ctx.strokeStyle = '#d97706';
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(-13, -5, 26, 10);
+
+        ctx.strokeStyle = '#dc2626';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(-8, 0);
+        ctx.lineTo(8, 0);
+        ctx.moveTo(-3, -3);
+        ctx.lineTo(-3, 3);
+        ctx.moveTo(4, -3);
+        ctx.lineTo(4, 3);
+        ctx.stroke();
+
+        ctx.restore();
+    }
+}
+
+class Item {
+    constructor(x, y, type) {
+        this.x = x;
+        this.y = y;
+        this.type = type;
+        this.vy = -240;
+        this.w = 22;
+        this.h = 22;
+        this.bobOffset = Math.random() * Math.PI * 2;
+    }
+
+    update(dt) {
+        this.vy += GRAVITY_ACCEL * 0.65 * dt;
+        this.y += this.vy * dt;
+
+        for (const p of platforms) {
+            if (this.x + this.w / 2 > p.x && this.x - this.w / 2 < p.x + p.w &&
+                this.y + this.h / 2 >= p.y && this.y + this.h / 2 <= p.y + 18 && this.vy >= 0) {
+                this.y = p.y - this.h / 2;
+                this.vy = 0;
+            }
+        }
+    }
+
+    draw(ctx) {
+        const hoverY = this.y + Math.sin(totalTime * 5 + this.bobOffset) * 3.5;
+        ctx.save();
+        ctx.translate(this.x, hoverY);
+
+        if (this.type === 'coin') {
+            ctx.shadowBlur = 10;
+            ctx.shadowColor = '#fbbf24';
+            ctx.fillStyle = '#f59e0b';
+            ctx.beginPath();
+            ctx.arc(0, 0, 10, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = '#fef08a';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+            ctx.fillStyle = '#1e1b4b';
+            ctx.fillRect(-3.5, -3.5, 7, 7);
+        } else {
+            ctx.shadowBlur = 12;
+            ctx.shadowColor = '#f43f5e';
+            ctx.fillStyle = '#e11d48';
+            ctx.beginPath();
+            ctx.arc(0, 2, 9, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#cbd5e1';
+            ctx.fillRect(-3, -10, 6, 5);
+            ctx.fillStyle = '#fef08a';
+            ctx.fillRect(-1.5, -2, 3, 8);
+            ctx.fillRect(-4, 0.5, 8, 3);
+        }
+        ctx.restore();
+    }
+}
+
+class TaoistPlayer {
+    constructor() {
+        this.reset();
+    }
+
+    reset() {
+        this.x = GAME_WIDTH / 2;
+        this.y = GAME_HEIGHT - 120;
+        this.w = 34;
+        this.h = 54;
+        this.vx = 0;
+        this.vy = 0;
+        this.dir = 1;
+        this.onGround = false;
+        this.jumpsLeft = 2;
+
+        this.maxHp = 100;
+        this.hp = 100;
+        this.maxMp = 100;
+        this.mp = 100;
+
+        this.invulnTimer = 0;
+        this.talismanCooldown = 0;
+        this.swordTimer = 0;
+        this.swordCooldown = 0;
+    }
+
+    update(dt) {
+        // 靈力自然恢復
+        if (this.mp < this.maxMp) {
+            this.mp = Math.min(this.maxMp, this.mp + 10 * dt);
+        }
+        if (this.invulnTimer > 0) this.invulnTimer = Math.max(0, this.invulnTimer - dt);
+        if (this.talismanCooldown > 0) this.talismanCooldown = Math.max(0, this.talismanCooldown - dt);
+        if (this.swordCooldown > 0) this.swordCooldown = Math.max(0, this.swordCooldown - dt);
+        if (this.swordTimer > 0) this.swordTimer = Math.max(0, this.swordTimer - dt);
+
+        // 1. 零延遲水平移動控制 (按下按鍵的第一幀即刻全速移動)
+        const left = isMoveLeft();
+        const right = isMoveRight();
+        let moveDir = 0;
+        if (left && !right) moveDir = -1;
+        else if (right && !left) moveDir = 1;
+
+        if (moveDir !== 0) {
+            this.vx = moveDir * PLAYER_MOVE_SPEED;
+            this.dir = moveDir;
+        } else {
+            this.vx = 0;
+        }
+
+        // 2. 邊緣觸發跳躍 (支援地面起跳 + 空中二段跳)
+        const jumpNow = isJumpHeld();
+        if (jumpNow && !jumpPressedLastFrame) {
+            this.jump();
+        }
+        jumpPressedLastFrame = jumpNow;
+
+        // 虛擬按鈕持續按住時的攻擊觸發
+        if (virtualInput.talisman && this.talismanCooldown <= 0) {
+            this.shootTalisman();
+        }
+        if (virtualInput.sword && this.swordCooldown <= 0) {
+            this.useSwordAndGourd();
+        }
+
+        // 3. 重力與位移積分
+        const prevY = this.y;
+        this.vy += GRAVITY_ACCEL * dt;
+        this.x += this.vx * dt;
+        this.y += this.vy * dt;
+
+        // 左右邊界限制
+        if (this.x < this.w / 2 + 10) this.x = this.w / 2 + 10;
+        if (this.x > GAME_WIDTH - this.w / 2 - 10) this.x = GAME_WIDTH - this.w / 2 - 10;
+
+        // 4. 平台單向碰撞檢測 (從上方落下時站穩)
+        this.onGround = false;
+        for (const p of platforms) {
+            const prevBottom = prevY + this.h / 2;
+            const currBottom = this.y + this.h / 2;
+            if (this.vy >= 0 &&
+                this.x + this.w * 0.35 > p.x &&
+                this.x - this.w * 0.35 < p.x + p.w &&
+                prevBottom <= p.y + 8 &&
+                currBottom >= p.y) {
+                this.y = p.y - this.h / 2;
+                this.vy = 0;
+                this.onGround = true;
+                this.jumpsLeft = 2;
+                if (p.isMoving) {
+                    this.x += p.dx;
+                }
+            }
+        }
+
+        // 5. 地刺陷阱檢測
+        for (const s of spikes) {
+            if (this.x + 12 > s.x && this.x - 12 < s.x + s.w &&
+                this.y + this.h / 2 > s.y - s.h + 4 && this.y - this.h / 2 < s.y) {
+                this.takeDamage(18, '誤觸古堡鍛鐵地刺！');
+                this.vy = -480;
+            }
+        }
+    }
+
+    jump() {
+        if (this.jumpsLeft > 0) {
+            const isDouble = this.jumpsLeft === 1 && !this.onGround;
+            this.vy = isDouble ? PLAYER_JUMP_VEL * 0.92 : PLAYER_JUMP_VEL;
+            this.jumpsLeft--;
+            this.onGround = false;
+            audio.playJump(isDouble);
+            spawnParticles(this.x, this.y + this.h / 2, isDouble ? 12 : 6, isDouble ? '#c084fc' : '#94a3b8', 160, 3.5);
+        }
+    }
+
+    shootTalisman() {
+        if (this.talismanCooldown > 0) return;
+        if (this.mp < 10) {
+            floatingTexts.push(new FloatingText(this.x, this.y - 35, '靈力不足!', '#f87171', 14));
+            return;
+        }
+        this.mp -= 10;
+        this.talismanCooldown = 0.2;
+        talismans.push(new Talisman(this.x + this.dir * 22, this.y - 4, this.dir));
+        audio.playTalisman();
+    }
+
+    useSwordAndGourd() {
+        if (this.swordCooldown > 0) return;
+        this.swordTimer = 0.22;
+        this.swordCooldown = 0.32;
+        audio.playSword();
+
+        const reach = 86;
+        const hitX = this.dir === 1 ? this.x : this.x - reach;
+        const hitW = reach + 18;
+
+        let sealedAny = false;
+
+        for (let i = zombies.length - 1; i >= 0; i--) {
+            const z = zombies[i];
+            if (z.x + z.w / 2 > hitX && z.x - z.w / 2 < hitX + hitW &&
+                Math.abs(z.y - this.y) < 62) {
+
+                const canSeal = (z.stunTimer > 0 || z.hp <= 35) && !z.isBoss;
+                if (canSeal || (z.isBoss && z.hp <= 45)) {
+                    sealedAny = true;
+                    z.sealByGourd(this);
+                } else {
+                    z.takeDamage(28, this.dir);
+                    spawnParticles(z.x, z.y, 10, '#fbbf24', 220, 4);
+                }
+            }
+        }
+
+        if (sealedAny) {
+            audio.playSeal();
+            screenShake = 8;
+        }
+    }
+
+    takeDamage(amount, reason = '') {
+        if (this.invulnTimer > 0 || gameState !== 'PLAYING') return;
+        this.hp = Math.max(0, this.hp - amount);
+        this.invulnTimer = 0.95;
+        screenShake = 10;
+        audio.playHurt();
+        spawnParticles(this.x, this.y, 14, '#e11d48', 250, 4);
+        floatingTexts.push(new FloatingText(this.x, this.y - 30, `-${amount}`, '#f43f5e', 20));
+
+        if (this.hp <= 0) {
+            triggerGameOver(reason || '被殭屍群吸盡了陽氣...');
+        }
+    }
+
+    draw(ctx) {
+        ctx.save();
+        ctx.translate(this.x, this.y);
+        if (this.invulnTimer > 0 && Math.floor(totalTime * 16) % 2 === 0) {
+            ctx.globalAlpha = 0.45;
+        }
+        ctx.scale(this.dir, 1);
+
+        // 1. 西洋獵魔人暗紅高領披風
+        const capeWave = Math.sin(totalTime * 14) * 4 + (Math.abs(this.vx) * 0.025);
+        ctx.fillStyle = '#7f1d1d';
+        ctx.beginPath();
+        ctx.moveTo(-6, -14);
+        ctx.lineTo(-22 - capeWave, 22);
+        ctx.lineTo(-4, 24);
+        ctx.closePath();
+        ctx.fill();
+
+        // 2. 傳統黃藍八卦道袍
+        ctx.fillStyle = '#1e3a8a';
+        ctx.fillRect(-12, -12, 24, 36);
+        ctx.strokeStyle = '#fbbf24';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(-12, -12, 24, 36);
+        ctx.beginPath();
+        ctx.moveTo(0, -12);
+        ctx.lineTo(0, 24);
+        ctx.stroke();
+
+        // 3. 腰間紫金收妖葫蘆
+        ctx.fillStyle = '#d97706';
+        ctx.beginPath();
+        ctx.arc(-10, 8, 5, 0, Math.PI * 2);
+        ctx.arc(-10, 2, 3.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 4. 頭部與寬簷獵魔道冠
+        ctx.fillStyle = '#fde68a';
+        ctx.fillRect(-9, -25, 18, 13);
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(3, -21, 3, 3);
+
+        ctx.fillStyle = '#1e1b4b';
+        ctx.fillRect(-18, -28, 36, 4);
+        ctx.fillRect(-10, -38, 20, 10);
+        ctx.fillStyle = '#f59e0b';
+        ctx.fillRect(-10, -31, 20, 3);
+
+        // 5. 手持桃木劍與揮擊劍氣 + 葫蘆收妖漩渦
+        if (this.swordTimer > 0) {
+            ctx.save();
+            ctx.shadowBlur = 16;
+            ctx.shadowColor = '#fbbf24';
+            ctx.strokeStyle = '#fef08a';
+            ctx.lineWidth = 5;
+            ctx.beginPath();
+            ctx.arc(10, 0, 54, -Math.PI * 0.4, Math.PI * 0.35);
+            ctx.stroke();
+
+            ctx.strokeStyle = '#c084fc';
+            ctx.lineWidth = 2.5;
+            ctx.beginPath();
+            ctx.arc(38, 2, 18 + Math.sin(totalTime * 40) * 4, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.restore();
+
+            ctx.fillStyle = '#b45309';
+            ctx.fillRect(12, -2, 36, 5);
+        } else {
+            ctx.fillStyle = '#92400e';
+            ctx.save();
+            ctx.translate(10, 4);
+            ctx.rotate(-0.5);
+            ctx.fillRect(0, -3, 26, 4);
+            ctx.restore();
+        }
+
+        ctx.restore();
+    }
+}
+
+class Zombie {
+    constructor(x, y, type = 'normal') {
+        this.x = x;
+        this.y = y;
+        this.type = type;
+        this.isBoss = type === 'boss';
+
+        if (this.isBoss) {
+            this.w = 54;
+            this.h = 82;
+            this.maxHp = 260 + wave * 40;
+            this.hp = this.maxHp;
+            this.jumpInterval = 0.85;
+            this.jumpVx = 240;
+            this.jumpVy = -580;
+            this.damage = 25;
+            this.scoreValue = 1000;
+        } else if (type === 'fast') {
+            this.w = 34;
+            this.h = 54;
+            this.maxHp = 45;
+            this.hp = this.maxHp;
+            this.jumpInterval = 0.6;
+            this.jumpVx = 265;
+            this.jumpVy = -520;
+            this.damage = 15;
+            this.scoreValue = 200;
+        } else {
+            this.w = 34;
+            this.h = 54;
+            this.maxHp = 40;
+            this.hp = this.maxHp;
+            this.jumpInterval = 0.9;
+            this.jumpVx = 165;
+            this.jumpVy = -450;
+            this.damage = 12;
+            this.scoreValue = 100;
+        }
+
+        this.vx = 0;
+        this.vy = 0;
+        this.dir = x > GAME_WIDTH / 2 ? -1 : 1;
+        this.onGround = false;
+        this.jumpTimer = Math.random() * 0.4;
+        this.stunTimer = 0;
+        this.sealed = false;
+    }
+
+    update(dt, player) {
+        if (this.sealed) return;
+
+        if (this.stunTimer > 0) {
+            this.stunTimer = Math.max(0, this.stunTimer - dt);
+            this.vx = 0;
+        } else {
+            if (this.onGround) {
+                this.vx = 0;
+                this.jumpTimer += dt;
+                if (this.jumpTimer >= this.jumpInterval) {
+                    this.dir = player.x >= this.x ? 1 : -1;
+                    this.vx = this.dir * this.jumpVx;
+                    this.vy = this.jumpVy;
+                    this.onGround = false;
+                    this.jumpTimer = 0;
+                }
+            }
+        }
+
+        const prevY = this.y;
+        this.vy += GRAVITY_ACCEL * dt;
+        this.x += this.vx * dt;
+        this.y += this.vy * dt;
+
+        if (this.x < this.w / 2 + 10) {
+            this.x = this.w / 2 + 10;
+            this.dir = 1;
+            this.vx = Math.abs(this.vx);
+        }
+        if (this.x > GAME_WIDTH - this.w / 2 - 10) {
+            this.x = GAME_WIDTH - this.w / 2 - 10;
+            this.dir = -1;
+            this.vx = -Math.abs(this.vx);
+        }
+
+        this.onGround = false;
+        for (const p of platforms) {
+            const prevBottom = prevY + this.h / 2;
+            const currBottom = this.y + this.h / 2;
+            if (this.vy >= 0 &&
+                this.x + this.w * 0.35 > p.x &&
+                this.x - this.w * 0.35 < p.x + p.w &&
+                prevBottom <= p.y + 10 &&
+                currBottom >= p.y) {
+                this.y = p.y - this.h / 2;
+                this.vy = 0;
+                this.onGround = true;
+            }
+        }
+
+        if (this.stunTimer <= 0 &&
+            Math.abs(this.x - player.x) < (this.w + player.w) * 0.42 &&
+            Math.abs(this.y - player.y) < (this.h + player.h) * 0.45) {
+            player.takeDamage(this.damage, this.isBoss ? '敗於哥德伯爵・千年殭屍王手下！' : '被古堡殭屍抓傷耗盡陽氣！');
+        }
+    }
+
+    hitByTalisman(dir) {
+        this.hp -= 18;
+        this.stunTimer = this.isBoss ? 1.5 : 3.5;
+        this.vx = dir * 90;
+        audio.playHit();
+        spawnParticles(this.x, this.y - 10, 12, '#fbbf24', 200, 4);
+        floatingTexts.push(new FloatingText(this.x, this.y - this.h / 2 - 10, '鎮魂定身!', '#fde047', 16));
+
+        if (this.hp <= 0) {
+            this.die();
+        }
+    }
+
+    takeDamage(dmg, dir) {
+        this.hp -= dmg;
+        this.vx = dir * 280;
+        this.vy = -210;
+        floatingTexts.push(new FloatingText(this.x, this.y - this.h / 2 - 10, `-${dmg}`, '#fb923c', 17));
+        if (this.hp <= 0) {
+            this.die();
+        }
+    }
+
+    registerKill(bonusMultiplier = 1) {
+        combo++;
+        comboTimer = 3.0;
+        const comboBonus = combo > 1 ? (combo - 1) * 25 : 0;
+        const totalPoints = this.scoreValue * bonusMultiplier + comboBonus;
+        score += totalPoints;
+        kills++;
+        return totalPoints;
+    }
+
+    sealByGourd(playerObj) {
+        this.sealed = true;
+        const gained = this.registerKill(2);
+        playerObj.mp = Math.min(playerObj.maxMp, playerObj.mp + 25);
+
+        spawnParticles(this.x, this.y, 24, '#c084fc', 300, 5);
+        spawnParticles(this.x, this.y, 14, '#fbbf24', 220, 4);
+        floatingTexts.push(new FloatingText(this.x, this.y - 25, `葫蘆封印! +${gained}`, '#e879f9', 20));
+
+        if (Math.random() < 0.75) {
+            items.push(new Item(this.x, this.y, Math.random() < 0.35 ? 'potion' : 'coin'));
+        }
+        updateHUD();
+    }
+
+    die() {
+        this.sealed = true;
+        const gained = this.registerKill(1);
+        spawnParticles(this.x, this.y, 18, '#94a3b8', 200, 4);
+        floatingTexts.push(new FloatingText(this.x, this.y - 20, `超渡 +${gained}`, '#34d399', 17));
+
+        if (this.isBoss || Math.random() < 0.45) {
+            items.push(new Item(this.x, this.y, (this.isBoss || Math.random() < 0.25) ? 'potion' : 'coin'));
+        }
+        updateHUD();
+    }
+
+    draw(ctx) {
+        ctx.save();
+        ctx.translate(this.x, this.y);
+        ctx.scale(this.dir, 1);
+
+        const scale = this.isBoss ? 1.45 : 1;
+        ctx.scale(scale, scale);
+
+        if (this.isBoss) {
+            ctx.shadowBlur = 18;
+            ctx.shadowColor = '#9333ea';
+        }
+
+        // 清朝官服長袍
+        ctx.fillStyle = this.type === 'fast' ? '#31102f' : '#172554';
+        ctx.fillRect(-13, -12, 26, 38);
+        ctx.fillStyle = this.isBoss ? '#dc2626' : '#d97706';
+        ctx.fillRect(-6, -4, 12, 12);
+        ctx.strokeStyle = '#fef08a';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(-6, -4, 12, 12);
+
+        // 哥德吸血鬼高領披風 (Boss)
+        if (this.isBoss) {
+            ctx.fillStyle = '#450a0a';
+            ctx.beginPath();
+            ctx.moveTo(-10, -14);
+            ctx.lineTo(-24, 24);
+            ctx.lineTo(-8, 26);
+            ctx.closePath();
+            ctx.fill();
+        }
+
+        // 前伸雙臂與青綠長指甲
+        ctx.fillStyle = this.type === 'fast' ? '#4c1d95' : '#1e3a8a';
+        ctx.fillRect(6, -10, 22, 7);
+        ctx.fillStyle = '#86efac';
+        ctx.fillRect(26, -10, 6, 7);
+
+        // 頭部與官帽
+        ctx.fillStyle = this.type === 'fast' ? '#a7f3d0' : '#6ee7b7';
+        ctx.fillRect(-10, -26, 20, 14);
+
+        ctx.fillStyle = (this.type === 'fast' || this.isBoss) ? '#ef4444' : '#0f172a';
+        ctx.fillRect(4, -22, 4, 3);
+
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(-15, -29, 30, 4);
+        ctx.fillRect(-10, -36, 20, 7);
+        ctx.fillStyle = '#ef4444';
+        ctx.beginPath();
+        ctx.arc(0, -38, 3.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 額頭鎮魂符咒 (定身狀態下發光)
+        if (this.stunTimer > 0) {
+            ctx.shadowBlur = 15;
+            ctx.shadowColor = '#fbbf24';
+            ctx.fillStyle = '#fef08a';
+            ctx.fillRect(7, -28, 7, 20);
+            ctx.fillStyle = '#dc2626';
+            ctx.fillRect(9.5, -25, 2, 14);
+        } else {
+            ctx.fillStyle = '#fde047';
+            ctx.fillRect(8, -27, 4, 12);
+        }
+
+        ctx.restore();
+
+        // 小型血條
+        if (this.hp < this.maxHp && !this.isBoss) {
+            const barW = 32;
+            ctx.fillStyle = '#0f172a';
+            ctx.fillRect(this.x - barW / 2, this.y - this.h / 2 - 12, barW, 4);
+            ctx.fillStyle = this.stunTimer > 0 ? '#fbbf24' : '#ef4444';
+            ctx.fillRect(this.x - barW / 2, this.y - this.h / 2 - 12, barW * (this.hp / this.maxHp), 4);
+        }
+    }
+}
+
+// ==========================================
+// 5. 西洋哥德古堡場景與關卡建構
+// ==========================================
+
+const player = new TaoistPlayer();
+
+function buildLevel() {
+    platforms = [
+        new Platform(0, GAME_HEIGHT - 44, GAME_WIDTH, 44),
+        new Platform(60, GAME_HEIGHT - 165, 240, 22),
+        new Platform(GAME_WIDTH - 300, GAME_HEIGHT - 165, 240, 22),
+        new Platform(GAME_WIDTH / 2 - 95, GAME_HEIGHT - 210, 190, 20, true, 85, 1.5),
+        new Platform(110, GAME_HEIGHT - 335, 230, 22),
+        new Platform(GAME_WIDTH - 340, GAME_HEIGHT - 335, 230, 22),
+        new Platform(GAME_WIDTH / 2 - 130, GAME_HEIGHT - 445, 260, 22)
+    ];
+
+    spikes = [
+        new SpikeTrap(260, GAME_HEIGHT - 44, 4),
+        new SpikeTrap(GAME_WIDTH - 332, GAME_HEIGHT - 44, 4)
+    ];
+
+    tombstones = [
+        { x: 130, y: GAME_HEIGHT - 44 },
+        { x: GAME_WIDTH - 130, y: GAME_HEIGHT - 44 },
+        { x: 180, y: GAME_HEIGHT - 165 },
+        { x: GAME_WIDTH - 180, y: GAME_HEIGHT - 165 }
+    ];
+
+    wallTorches = [
+        { x: 240, y: 275 },
+        { x: GAME_WIDTH - 240, y: 275 },
+        { x: 375, y: 425 },
+        { x: GAME_WIDTH - 375, y: 425 }
+    ];
+}
+
+function drawGothicBackground(ctx) {
+    // 1. 午夜藍至暗紫色漸層夜空
+    const skyGrad = ctx.createLinearGradient(0, 0, 0, GAME_HEIGHT);
+    skyGrad.addColorStop(0, '#070410');
+    skyGrad.addColorStop(0.5, '#170d2e');
+    skyGrad.addColorStop(1, '#261447');
+    ctx.fillStyle = skyGrad;
+    ctx.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
+
+    // 2. 巨大哥德滿月
+    ctx.save();
+    const moonX = GAME_WIDTH * 0.78;
+    const moonY = 125;
+    ctx.shadowBlur = 45;
+    ctx.shadowColor = 'rgba(254, 243, 199, 0.45)';
+    ctx.fillStyle = '#fef3c7';
+    ctx.beginPath();
+    ctx.arc(moonX, moonY, 58, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = 'rgba(217, 119, 6, 0.15)';
+    ctx.beginPath();
+    ctx.arc(moonX - 16, moonY - 10, 14, 0, Math.PI * 2);
+    ctx.arc(moonX + 18, moonY + 14, 18, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    // 3. 遠景哥德古堡尖塔剪影
+    ctx.fillStyle = '#0e081d';
+    ctx.fillRect(40, 180, 110, GAME_HEIGHT);
+    ctx.beginPath();
+    ctx.moveTo(30, 180);
+    ctx.lineTo(95, 70);
+    ctx.lineTo(160, 180);
+    ctx.fill();
+
+    ctx.fillRect(GAME_WIDTH - 190, 210, 120, GAME_HEIGHT);
+    ctx.beginPath();
+    ctx.moveTo(GAME_WIDTH - 200, 210);
+    ctx.lineTo(GAME_WIDTH - 130, 110);
+    ctx.lineTo(GAME_WIDTH - 60, 210);
+    ctx.fill();
+
+    // 4. 古堡中央巨大哥德彩繪玻璃玫瑰窗
+    const winX = GAME_WIDTH / 2;
+    const winY = 230;
+    ctx.save();
+    ctx.fillStyle = '#130b26';
+    ctx.beginPath();
+    ctx.arc(winX, winY, 95, Math.PI, 0);
+    ctx.lineTo(winX + 95, winY + 180);
+    ctx.lineTo(winX - 95, winY + 180);
+    ctx.closePath();
+    ctx.fill();
+
+    const glassGrad = ctx.createRadialGradient(winX, winY, 10, winX, winY, 85);
+    glassGrad.addColorStop(0, 'rgba(168, 85, 247, 0.28)');
+    glassGrad.addColorStop(0.6, 'rgba(225, 29, 72, 0.16)');
+    glassGrad.addColorStop(1, 'rgba(30, 27, 75, 0.05)');
+    ctx.fillStyle = glassGrad;
+    ctx.beginPath();
+    ctx.arc(winX, winY, 82, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.strokeStyle = '#090514';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(winX, winY, 82, 0, Math.PI * 2);
+    ctx.moveTo(winX - 82, winY);
+    ctx.lineTo(winX + 82, winY);
+    ctx.moveTo(winX, winY - 82);
+    ctx.lineTo(winX, winY + 82);
+    ctx.stroke();
+    ctx.restore();
+
+    // 5. 搖曳的古堡壁燈火炬
+    for (const torch of wallTorches) {
+        ctx.save();
+        const flicker = Math.sin(totalTime * 14 + torch.x) * 3;
+        const glowGrad = ctx.createRadialGradient(torch.x, torch.y - 12, 2, torch.x, torch.y - 12, 42 + flicker);
+        glowGrad.addColorStop(0, 'rgba(251, 191, 36, 0.36)');
+        glowGrad.addColorStop(0.5, 'rgba(234, 88, 12, 0.12)');
+        glowGrad.addColorStop(1, 'rgba(234, 88, 12, 0)');
+        ctx.fillStyle = glowGrad;
+        ctx.beginPath();
+        ctx.arc(torch.x, torch.y - 12, 42 + flicker, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#334155';
+        ctx.fillRect(torch.x - 3, torch.y - 6, 6, 18);
+        ctx.fillStyle = '#f59e0b';
+        ctx.beginPath();
+        ctx.arc(torch.x, torch.y - 10, 5 + flicker * 0.25, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#fef08a';
+        ctx.beginPath();
+        ctx.arc(torch.x, torch.y - 9, 2.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+    }
+
+    // 6. 墓碑與十字架剪影
+    for (const t of tombstones) {
+        ctx.save();
+        ctx.fillStyle = '#1c142e';
+        ctx.strokeStyle = '#362754';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(t.x, t.y - 24, 14, Math.PI, 0);
+        ctx.lineTo(t.x + 14, t.y);
+        ctx.lineTo(t.x - 14, t.y);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#4c3875';
+        ctx.fillRect(t.x - 1.5, t.y - 26, 3, 14);
+        ctx.fillRect(t.x - 5, t.y - 22, 10, 3);
+        ctx.restore();
+    }
+
+    // 7. 地面幽暗薄霧
+    const mistGrad = ctx.createLinearGradient(0, GAME_HEIGHT - 110, 0, GAME_HEIGHT);
+    mistGrad.addColorStop(0, 'rgba(88, 28, 135, 0)');
+    mistGrad.addColorStop(1, 'rgba(88, 28, 135, 0.28)');
+    ctx.fillStyle = mistGrad;
+    ctx.fillRect(0, GAME_HEIGHT - 110, GAME_WIDTH, 110);
+}
+
+// ==========================================
+// 6. 波次生成與主遊戲迴圈
+// ==========================================
+
+let spawnTimer = 0;
+let zombiesToSpawnInWave = 5;
+let zombiesSpawnedCount = 0;
+
+function startWave(waveNum) {
+    wave = waveNum;
+    zombiesToSpawnInWave = 4 + wave * 2;
+    zombiesSpawnedCount = 0;
+    spawnTimer = 0.5;
+    floatingTexts.push(new FloatingText(GAME_WIDTH / 2, GAME_HEIGHT * 0.35, `— 第 ${wave} 波 陰氣來襲 —`, '#c084fc', 26));
+
+    if (wave % 3 === 0) {
+        const spawnPoint = tombstones[Math.floor(Math.random() * 2)];
+        const boss = new Zombie(spawnPoint.x, spawnPoint.y - 45, 'boss');
+        zombies.push(boss);
+        audio.playBossSpawn();
+        floatingTexts.push(new FloatingText(GAME_WIDTH / 2, GAME_HEIGHT * 0.43, '⚠ 千年殭屍王降臨古堡！ ⚠', '#f43f5e', 24));
+    }
+    updateHUD();
+}
+
+function handleWaveSpawning(dt) {
+    if (zombiesSpawnedCount >= zombiesToSpawnInWave && zombies.length === 0) {
+        startWave(wave + 1);
+        return;
+    }
+
+    if (zombiesSpawnedCount < zombiesToSpawnInWave) {
+        spawnTimer -= dt;
+        if (spawnTimer <= 0) {
+            const point = tombstones[Math.floor(Math.random() * tombstones.length)];
+            const fastChance = Math.min(0.65, (wave - 1) * 0.15);
+            const type = Math.random() < fastChance ? 'fast' : 'normal';
+            zombies.push(new Zombie(point.x, point.y - 28, type));
+            spawnParticles(point.x, point.y - 10, 12, '#6b21a8', 160, 4);
+
+            zombiesSpawnedCount++;
+            spawnTimer = Math.max(0.9, 2.2 - wave * 0.16);
+        }
+    }
+}
+
+function updateHUD() {
+    document.getElementById('hp-bar').style.width = `${(player.hp / player.maxHp) * 100}%`;
+    document.getElementById('hp-text').innerText = `${Math.ceil(player.hp)} / ${player.maxHp}`;
+
+    document.getElementById('mp-bar').style.width = `${(player.mp / player.maxMp) * 100}%`;
+    document.getElementById('mp-text').innerText = `${Math.floor(player.mp)} / ${player.maxMp}`;
+
+    document.getElementById('score-display').innerText = score;
+    document.getElementById('kills-display').innerText = kills;
+    document.getElementById('wave-display').innerText = `第 ${wave} 波`;
+
+    const comboBadge = document.getElementById('combo-badge');
+    if (combo > 1 && comboTimer > 0) {
+        comboBadge.classList.remove('hidden');
+        comboBadge.innerText = `${combo} 連斬!`;
+    } else {
+        comboBadge.classList.add('hidden');
+    }
+
+    if (score > highScore) {
+        highScore = score;
+        localStorage.setItem('gothic_taoist_highscore', highScore.toString());
+    }
+    document.getElementById('highscore-display').innerText = highScore;
+
+    const activeBoss = zombies.find(z => z.isBoss && !z.sealed);
+    const bossHud = document.getElementById('boss-hud');
+    if (activeBoss) {
+        bossHud.classList.remove('hidden');
+        bossHud.classList.add('flex');
+        const pct = Math.max(0, (activeBoss.hp / activeBoss.maxHp) * 100);
+        document.getElementById('boss-hp-bar').style.width = `${pct}%`;
+        document.getElementById('boss-hp-text').innerText = `${Math.max(0, activeBoss.hp)} / ${activeBoss.maxHp}`;
+    } else {
+        bossHud.classList.add('hidden');
+        bossHud.classList.remove('flex');
+    }
+}
+
+function startGame() {
+    audio.init();
+    audio.startBGM();
+    clearKeys();
+
+    score = 0;
+    kills = 0;
+    combo = 0;
+    comboTimer = 0;
+    wave = 1;
+    talismans = [];
+    zombies = [];
+    items = [];
+    particles = [];
+    floatingTexts = [];
+
+    buildLevel();
+    player.reset();
+    startWave(1);
+    updateHUD();
+
+    gameState = 'PLAYING';
+    document.getElementById('start-screen').classList.add('hidden');
+    document.getElementById('gameover-screen').classList.add('hidden');
+    document.getElementById('hud').classList.remove('hidden');
+    document.getElementById('onscreen-controls').classList.remove('hidden');
+
+    focusCanvas();
+}
+
+function triggerGameOver(reason) {
+    gameState = 'GAMEOVER';
+    audio.stopBGM();
+    audio.playGameOver();
+    clearKeys();
+
+    document.getElementById('hud').classList.add('hidden');
+    document.getElementById('onscreen-controls').classList.add('hidden');
+    document.getElementById('gameover-reason').innerText = reason;
+    document.getElementById('final-score').innerText = score;
+    document.getElementById('final-kills').innerText = `${kills} 隻`;
+    document.getElementById('final-wave').innerText = `第 ${wave} 波`;
+    document.getElementById('final-highscore').innerText = highScore;
+    document.getElementById('gameover-screen').classList.remove('hidden');
+}
+
+let lastTimestamp = 0;
+
+function gameLoop(timestamp) {
+    if (!lastTimestamp) lastTimestamp = timestamp;
+    const rawDt = (timestamp - lastTimestamp) / 1000;
+    lastTimestamp = timestamp;
+    // 限制最大 dt 為 0.05 秒，防止切換分頁回來時物理穿牆
+    const dt = Math.min(rawDt, 0.05);
+    totalTime += dt;
+
+    ctx.save();
+
+    if (screenShake > 0) {
+        const dx = (Math.random() - 0.5) * screenShake;
+        const dy = (Math.random() - 0.5) * screenShake;
+        ctx.translate(dx, dy);
+        screenShake *= Math.pow(0.05, dt);
+        if (screenShake < 0.4) screenShake = 0;
+    }
+
+    drawGothicBackground(ctx);
+
+    for (const p of platforms) {
+        if (gameState === 'PLAYING') p.update(dt);
+        p.draw(ctx);
+    }
+
+    for (const s of spikes) {
+        s.draw(ctx);
+    }
+
+    if (gameState === 'PLAYING') {
+        updateInputIndicators();
+
+        if (comboTimer > 0) {
+            comboTimer = Math.max(0, comboTimer - dt);
+            if (comboTimer === 0) combo = 0;
+        }
+
+        handleWaveSpawning(dt);
+        player.update(dt);
+
+        // 更新靈符與碰撞
+        for (let i = talismans.length - 1; i >= 0; i--) {
+            const t = talismans[i];
+            t.update(dt);
+            for (const z of zombies) {
+                if (!z.sealed &&
+                    Math.abs(t.x - z.x) < (t.w + z.w) * 0.5 &&
+                    Math.abs(t.y - z.y) < (t.h + z.h) * 0.5) {
+                    z.hitByTalisman(t.dir);
+                    t.active = false;
+                    break;
+                }
+            }
+            if (!t.active) talismans.splice(i, 1);
+        }
+
+        // 更新殭屍
+        for (let i = zombies.length - 1; i >= 0; i--) {
+            const z = zombies[i];
+            z.update(dt, player);
+            if (z.sealed) zombies.splice(i, 1);
+        }
+
+        // 更新掉落物
+        for (let i = items.length - 1; i >= 0; i--) {
+            const it = items[i];
+            it.update(dt);
+            if (Math.abs(it.x - player.x) < 32 && Math.abs(it.y - player.y) < 40) {
+                if (it.type === 'coin') {
+                    score += 150;
+                    player.mp = Math.min(player.maxMp, player.mp + 20);
+                    audio.playPickup(false);
+                    floatingTexts.push(new FloatingText(it.x, it.y - 15, '八卦銅錢 +150', '#fbbf24', 16));
+                } else {
+                    player.hp = Math.min(player.maxHp, player.hp + 30);
+                    audio.playPickup(true);
+                    floatingTexts.push(new FloatingText(it.x, it.y - 15, '聖水丹藥 +30陽氣', '#fb7185', 16));
+                }
+                spawnParticles(it.x, it.y, 10, it.type === 'coin' ? '#fbbf24' : '#f43f5e', 160, 3.5);
+                items.splice(i, 1);
+            }
+        }
+
+        updateHUD();
+    }
+
+    for (const it of items) it.draw(ctx);
+    for (const z of zombies) z.draw(ctx);
+    if (gameState !== 'START') player.draw(ctx);
+    for (const t of talismans) t.draw(ctx);
+
+    for (let i = particles.length - 1; i >= 0; i--) {
+        particles[i].update(dt);
+        particles[i].draw(ctx);
+        if (particles[i].life <= 0) particles.splice(i, 1);
+    }
+
+    for (let i = floatingTexts.length - 1; i >= 0; i--) {
+        floatingTexts[i].update(dt);
+        floatingTexts[i].draw(ctx);
+        if (floatingTexts[i].life <= 0) floatingTexts.splice(i, 1);
+    }
+
+    ctx.restore();
+    requestAnimationFrame(gameLoop);
+}
+
+// ==========================================
+// 7. 滑鼠與螢幕虛擬按鈕事件綁定
+// ==========================================
+
+canvas.addEventListener('pointerdown', (e) => {
+    focusCanvas();
+    if (gameState !== 'PLAYING') return;
+    if (e.button === 0) {
+        player.shootTalisman();
+    } else if (e.button === 2) {
+        player.useSwordAndGourd();
+    }
+});
+canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+
+function bindVirtualControl(id, inputKey, instantAction = null) {
+    const btn = document.getElementById(id);
+    if (!btn) return;
+
+    const onPress = (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        focusCanvas();
+        btn.classList.add('pressed');
+        virtualInput[inputKey] = true;
+        if (instantAction && gameState === 'PLAYING') {
+            instantAction();
+        }
+    };
+
+    const onRelease = (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        btn.classList.remove('pressed');
+        virtualInput[inputKey] = false;
+    };
+
+    btn.addEventListener('pointerdown', onPress);
+    btn.addEventListener('pointerup', onRelease);
+    btn.addEventListener('pointerleave', onRelease);
+    btn.addEventListener('pointercancel', onRelease);
+}
+
+bindVirtualControl('btn-left', 'left');
+bindVirtualControl('btn-right', 'right');
+bindVirtualControl('btn-jump', 'jump');
+bindVirtualControl('btn-talisman', 'talisman', () => player.shootTalisman());
+bindVirtualControl('btn-sword', 'sword', () => player.useSwordAndGourd());
+
+document.getElementById('start-btn').addEventListener('click', (e) => {
+    e.stopPropagation();
+    startGame();
+});
+
+document.getElementById('restart-btn').addEventListener('click', (e) => {
+    e.stopPropagation();
+    startGame();
+});
+
+document.getElementById('mute-btn').addEventListener('click', (e) => {
+    e.stopPropagation();
+    focusCanvas();
+    const isMuted = audio.toggleMute();
+    e.target.innerText = isMuted ? '🔇' : '🔊';
+});
+
+window.onload = function () {
+    document.getElementById('highscore-display').innerText = highScore;
+    buildLevel();
+    focusCanvas();
+    requestAnimationFrame(gameLoop);
+};
+</script>
+</body>
+</html>
